@@ -91,10 +91,6 @@ local function onPostUpdate()
 end
 
 local function onPostPauseScreenRender()
-    if not canRender() then
-        return
-    end
-
     for _, particleEmitter in ipairs(emitters) do
         particleEmitter:_OnPostPauseScreenRender()
     end
