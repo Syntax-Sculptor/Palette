@@ -267,13 +267,6 @@ function ParticleEmitter:_OnPostRender()
         return
     end
 
-    if self._UpdateAccumilator == 0 then
-        self._UpdateAccumilator = 1
-        self:Update()
-    else
-        self._UpdateAccumilator = self._UpdateAccumilator - 1
-    end
-
     self:_Render()
 end
 
@@ -378,7 +371,7 @@ function ParticleEmitter:_Render()
                 self.BlendMode
             )
         else
-            self._RenderImage:Render(sourceQuad, destinationQuad, particle.Color, self.BlendMode)
+            self._RenderImage:Render(sourceQuad, destinationQuad, particle.Color, nil, self.BlendMode)
         end
     end
 end

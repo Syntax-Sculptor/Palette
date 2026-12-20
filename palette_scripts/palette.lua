@@ -78,12 +78,11 @@ end
 
 local function onPostUpdate()
     for _, particleEmitter in ipairs(emitters) do
-        -- In cases where render modei s HUD-related we don't want the update callback to also call
-        -- this.
         if
             particleEmitter.RenderMode == "AboveEntities"
             or particleEmitter.RenderMode == "BehindEntities"
             or particleEmitter.RenderMode == "Floor"
+            or particleEmitter.RenderMode == "AboveHUD"
         then
             particleEmitter:Update()
         end
@@ -103,10 +102,6 @@ local function onPostPauseScreenRender()
 end
 
 local function onPostRender()
-    if not canRender() then
-        return
-    end
-
     for _, particleEmitter in ipairs(emitters) do
         particleEmitter:_OnPostRender()
     end
