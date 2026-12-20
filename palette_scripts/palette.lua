@@ -210,6 +210,7 @@ function Palette:CreateParticleEmitter(texturePath, position)
         StartSpeed = 2,
         StartDirection = Vector(0, -1),
         StartScale = Vector.One,
+        Pivot = Vector(0.5, 0.5),
         StartRotation = 0,
         PersistAcrossRooms = false,
         DirectionSpread = 0,
@@ -322,6 +323,7 @@ function Palette:CreateParticleEmitter(texturePath, position)
             SpeedRange = { Min = 0, Max = 10 },
             Gradient = PaletteGradient:New()
         },
+        BlendMode = nil,
 
         _DistanceAccumulator = 0,
         _DelayElapsed = 0,

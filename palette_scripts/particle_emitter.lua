@@ -43,6 +43,8 @@ local PaletteNoise = include("palette_scripts.palette_noise")
 ---@field ScaleBySpeed ScaleBySpeed If enabled, determines how a particle's scale changes based on its speed.
 ---@field RotationBySpeed RotationBySpeed If enabled, determines how a particle's angular velocity changes based on its speed.
 ---@field ColorBySpeed ColorBySpeed If enabled, determines how a particle's color changes based on its speed.
+---@field BlendMode BlendMode? The BlendMode to use for the particles rendered. Default: nil
+---@field Pivot Vector The particle's pivot point. (0, 0) is the top-left corner and (1, 1) is the bottom-right one. Default: (0.5, 0.5)
 ---@field private _PendingDestroy boolean
 ---@field private _IsEmitting boolean Determines whether particles are being continuously emitted. Note that `ParticleEmitter:Emit` will still work even with this set to false.
 ---@field private _RenderImage Image
@@ -351,7 +353,7 @@ function ParticleEmitter:_Render()
         local scaledWidth, scaledHeight =
             cellWidth * particle.Scale.X * stretch, cellHeight * particle.Scale.Y
         local destinationQuad = DestinationQuad.NewFromRectangle(
-            renderPos - Vector(scaledWidth / 2, scaledHeight / 2),
+            renderPos - Vector(scaledWidth * self.Pivot.X, scaledHeight * self.Pivot.Y),
             scaledWidth,
             scaledHeight
         )
@@ -372,10 +374,11 @@ function ParticleEmitter:_Render()
                 destinationQuad,
                 particle.Color,
                 self.Shader,
-                self.ShaderParams
+                self.ShaderParams,
+                self.BlendMode
             )
         else
-            self._RenderImage:Render(sourceQuad, destinationQuad, particle.Color)
+            self._RenderImage:Render(sourceQuad, destinationQuad, particle.Color, self.BlendMode)
         end
     end
 end
