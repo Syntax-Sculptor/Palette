@@ -71,6 +71,7 @@ local PaletteNoise = include("palette_scripts.palette_noise")
 ---@field private _SheetRows integer
 ---@field private _SubEmitters SubEmitter[]
 ---@field private _ParentEmitter ParticleEmitter?
+---@field private _IsAfterimageEmitter boolean
 local ParticleEmitter = {}
 ParticleEmitter.__index = ParticleEmitter
 
@@ -315,6 +316,24 @@ function ParticleEmitter:_OnPreBackdropRenderWalls()
 end
 
 function ParticleEmitter:_Render()
+    if self._IsAfterimageEmitter then
+
+        local entity = self:GetFollowingEntity()
+        if entity then
+            local sw, sh = Isaac.GetScreenWidth(), Isaac.GetScreenHeight()
+            local image = Renderer.CreateImage(sw, sh, "EntityAfterimageCanvas")
+
+            Renderer.RenderToImage(image, function (controller)
+                controller:Clear()
+
+                entity:Render(Game():GetRoom():GetRenderScrollOffset())
+                --image:Render(SourceQuad.NewFromBounds(Vector.Zero, Vector.One, true), DestinationQuad.NewFromRectangle(Vector.Zero, sw, sh), KColor.White)
+            end)
+
+            self._RenderImage = image
+        end
+    end
+
     local imageWidth, imageHeight = self._RenderImage:GetWidth(), self._RenderImage:GetHeight()
     local cellWidth, cellHeight = imageWidth, imageHeight
     local spriteSheet = self.SpriteSheet

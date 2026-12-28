@@ -146,10 +146,10 @@ function Palette:Init(mod)
 end
 
 --- Creates a new `ParticleEmitter`.
----@param texturePath string The file path pointing to the texture used for the emitted particles. It must be a `.png` file with a bit-depth of 32. Invalid file paths will cause an error.
+---@param texture string | Image The texture used for the emitted particles. It must either be a path pointing to a `.png` file with a bit-depth of 32, or a repentogon Image object. In the case of the former, invalid file paths will cause an error.
 ---@param position Vector | nil Optional. The starting position of the emitter. Default is (0, 0)
 ---@return ParticleEmitter
-function Palette:CreateParticleEmitter(texturePath, position)
+function Palette:CreateParticleEmitter(texture, position)
     assert(initialized, "Palette must be initialized first before calling `CreateParticleEmitter`")
 
     if not position then
@@ -160,7 +160,15 @@ function Palette:CreateParticleEmitter(texturePath, position)
 
     ---@cast position Vector
 
-    local image = Renderer.LoadImage(texturePath)
+    local image = texture
+    if type(texture) == "string" then
+        image = Renderer.LoadImage(texture)
+    end
+
+    ---@cast image Image
+    print("yaay")
+    print(image:GetWidth())
+    print(PaletteOverLifetime)
     local sourceQuad = SourceQuad.NewFromRectangle(Vector.Zero, image:GetWidth(), image:GetHeight())
 
     ---@type ForceOverLifetime
@@ -344,7 +352,9 @@ function Palette:CreateParticleEmitter(texturePath, position)
         _SheetRows = 0,
         _SheetQuads = {},
         _SubEmitters = {},
-        _ParentEmitter = nil
+        _ParentEmitter = nil,
+
+        _IsAfterimageEmitter = false
     }
 
     local ParticleEmitterMT = setmetatable(ParticleEmitterInstance, ParticleEmitter)
@@ -353,6 +363,34 @@ function Palette:CreateParticleEmitter(texturePath, position)
     table.insert(emitters, ParticleEmitterMT)
 
     return ParticleEmitterMT
+end
+
+-- It might be better to make a new class for this since, a lot of the fields of an emitter with _IsAfterimageEmitter should NOT be changeable, like lets say spritesheet.
+-- On the other hand, perhaps it would be best to just make a particle emitter that just follows these rules initially, but they arent enforced.
+-- Users would simply.. not set those fields since they would break the output.
+
+--- Creates a special `ParticleEmitter` that follows unique rules, for the purpose of creating afterimages of an entity. Mainly, its texture will be constantly set to that of its parent entity.
+---@param entity Entity -- Entity which we want to make afterimages for.
+---@param followOffset Vector? -- Offset between the parent entity and the emitter. You can change this with `emitter:FollowEntity(entity, followOffset)` later. Optional. Default: (0, 0)
+---@return ParticleEmitter
+function Palette:CreateEntityAfterimageEmitter(entity, followOffset)
+    assert(initialized, "Palette must be initialized first before calling `CreateEntityAfterimageEmitter`")
+
+    local sw, sh = Isaac.GetScreenWidth(), Isaac.GetScreenHeight()
+    local image = Renderer.CreateImage(sw, sh, "EntityAfterimageCanvas")
+
+    Renderer.RenderToImage(image, function (controller)
+        controller:Clear()
+
+        entity:Render(Game():GetRoom():GetRenderScrollOffset())
+        --image:Render(SourceQuad.NewFromBounds(Vector.Zero, Vector.One, true), DestinationQuad.NewFromRectangle(Vector.Zero, sw, sh), KColor.White)
+    end)
+
+    local emitter = Palette:CreateParticleEmitter(image, entity.Position + entity.PositionOffset)
+    emitter:FollowEntity(entity, followOffset)
+    --shut the hell up
+    emitter._IsAfterimageEmitter = true
+    return emitter
 end
 
 return Palette
