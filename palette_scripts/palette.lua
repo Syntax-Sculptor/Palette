@@ -2,6 +2,7 @@ local Palette = {}
 local ParticleEmitter = include("palette_scripts.particle_emitter")
 local PaletteOverLifetime = include("palette_scripts.palette_over_lifetime")
 local PaletteGradient = include("palette_scripts.palette_gradient")
+local PaletteUtils = include("palette_scripts.palette_utils")
 
 local initialized = false
 
@@ -166,9 +167,7 @@ function Palette:CreateParticleEmitter(texture, position)
     end
 
     ---@cast image Image
-    print("yaay")
-    print(image:GetWidth())
-    print(PaletteOverLifetime)
+
     local sourceQuad = SourceQuad.NewFromRectangle(Vector.Zero, image:GetWidth(), image:GetHeight())
 
     ---@type ForceOverLifetime
@@ -365,32 +364,85 @@ function Palette:CreateParticleEmitter(texture, position)
     return ParticleEmitterMT
 end
 
--- It might be better to make a new class for this since, a lot of the fields of an emitter with _IsAfterimageEmitter should NOT be changeable, like lets say spritesheet.
--- On the other hand, perhaps it would be best to just make a particle emitter that just follows these rules initially, but they arent enforced.
--- Users would simply.. not set those fields since they would break the output.
-
---- Creates a special `ParticleEmitter` that follows unique rules, for the purpose of creating afterimages of an entity. Mainly, its texture will be constantly set to that of its parent entity.
----@param entity Entity -- Entity which we want to make afterimages for.
----@param followOffset Vector? -- Offset between the parent entity and the emitter. You can change this with `emitter:FollowEntity(entity, followOffset)` later. Optional. Default: (0, 0)
+--- Creates a new `ParticleEmitter` by duplicating an existing one.
+---@param emitter ParticleEmitter
 ---@return ParticleEmitter
-function Palette:CreateEntityAfterimageEmitter(entity, followOffset)
+function Palette:CopyEmitter(emitter)
+    assert(initialized, "Palette must be initialized first before calling `CopyEmitter`")
+
+    local copy = PaletteUtils.DeepCopy(emitter)
+
+    copy._DistanceAccumulator = 0
+    copy._DelayElapsed = 0
+    copy._UpdateAccumilator = 0
+    copy._IsDestroyed = false
+    copy._EmissionAccumulator = 0
+    copy._Particles = {}
+    copy._ParticlePool = {}
+
+    copy._IsFinished = false
+    copy._EmitterTime = 0
+    copy._BurstCycles = {}
+    copy._PendingDestroy = false
+    copy._Velocity = Vector.Zero
+    copy._LastPosition = nil
+
+    copy._NoiseTime = 0
+    copy._SheetQuads = {}
+    copy._SubEmitters = {}
+
+
+    setmetatable(copy, ParticleEmitter)
+    table.insert(emitters, copy)
+
+    return copy
+end
+
+-- Creates a special `ParticleEmitter` that follows unique rules, for the purpose of creating afterimages of an entity.
+---@param entity Entity -- Entity which we want to make afterimages for.
+---@return ParticleEmitter
+function Palette:CreateEntityAfterimageEmitter(entity)
     assert(initialized, "Palette must be initialized first before calling `CreateEntityAfterimageEmitter`")
 
-    local sw, sh = Isaac.GetScreenWidth(), Isaac.GetScreenHeight()
-    local image = Renderer.CreateImage(sw, sh, "EntityAfterimageCanvas")
-
-    Renderer.RenderToImage(image, function (controller)
-        controller:Clear()
-
-        entity:Render(Game():GetRoom():GetRenderScrollOffset())
-        --image:Render(SourceQuad.NewFromBounds(Vector.Zero, Vector.One, true), DestinationQuad.NewFromRectangle(Vector.Zero, sw, sh), KColor.White)
-    end)
-
+    local image = Renderer.CreateImage(Isaac.GetScreenWidth(), Isaac.GetScreenHeight(), "AfterimageCanvas")
     local emitter = Palette:CreateParticleEmitter(image, entity.Position + entity.PositionOffset)
-    emitter:FollowEntity(entity, followOffset)
+
+    --this is just used to have a reference to an entity. The position is actually overriden to be (0, 0) at all times
+    emitter:FollowEntity(entity)
+
+    emitter.IsWorldSpace = false
+    emitter.RenderMode = "BehindEntities"
+
     --shut the hell up
     emitter._IsAfterimageEmitter = true
+
     return emitter
+end
+
+-- Creates a subemitter used by the AfterimageEmitter to spawn afterimages.
+---@param emitter ParticleEmitter
+---@return ParticleEmitter
+local function _CreateAfterimageSubEmitter(emitter)
+    assert(emitter._IsAfterimageEmitter, "Emitter must be an Afterimage Emitter!")
+
+    local ent = emitter:GetFollowingEntity()
+    local img = PaletteUtils.RenderEntityToImage(ent)
+
+    -- local subEmitter = Palette:CreateParticleEmitter(img, emitter.Position)
+    local subEmitter = Palette:CopyEmitter(emitter)
+
+    subEmitter._IsAfterimageEmitter = false
+    subEmitter._RenderImage = img
+    subEmitter.PersistAcrossRooms = false
+    subEmitter.MaxParticles = 1
+
+    return subEmitter
+end
+
+--This is so ass but I cannot find another way to beat the recursive include problem
+---@param emitter ParticleEmitter
+ParticleEmitter._CreateAfterimageSubEmitter = function (emitter)
+    return _CreateAfterimageSubEmitter(emitter)
 end
 
 return Palette

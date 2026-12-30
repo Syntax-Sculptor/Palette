@@ -316,24 +316,6 @@ function ParticleEmitter:_OnPreBackdropRenderWalls()
 end
 
 function ParticleEmitter:_Render()
-    if self._IsAfterimageEmitter then
-
-        local entity = self:GetFollowingEntity()
-        if entity then
-            local sw, sh = Isaac.GetScreenWidth(), Isaac.GetScreenHeight()
-            local image = Renderer.CreateImage(sw, sh, "EntityAfterimageCanvas")
-
-            Renderer.RenderToImage(image, function (controller)
-                controller:Clear()
-
-                entity:Render(Game():GetRoom():GetRenderScrollOffset())
-                --image:Render(SourceQuad.NewFromBounds(Vector.Zero, Vector.One, true), DestinationQuad.NewFromRectangle(Vector.Zero, sw, sh), KColor.White)
-            end)
-
-            self._RenderImage = image
-        end
-    end
-
     local imageWidth, imageHeight = self._RenderImage:GetWidth(), self._RenderImage:GetHeight()
     local cellWidth, cellHeight = imageWidth, imageHeight
     local spriteSheet = self.SpriteSheet
@@ -418,6 +400,9 @@ function ParticleEmitter:_UpdateParticles()
         particle.FrameCount = particle.FrameCount + 1
 
         if particle.FrameCount >= particle.Lifetime then
+            if self._IsAfterimageEmitter then
+                table.remove(self._SubEmitters, 1)
+            end
             self:_TriggerSubEmitters("Death", particle)
             local removedParticle = table.remove(self._Particles, i)
             table.insert(self._ParticlePool, removedParticle)
@@ -725,6 +710,11 @@ function ParticleEmitter:_UpdateBursts()
 end
 
 function ParticleEmitter:_UpdateFollowPosition()
+    if self._IsAfterimageEmitter then
+        self.Position = (Vector(Isaac.GetScreenWidth(), Isaac.GetScreenHeight())/2) + Game():GetRoom():GetRenderScrollOffset()
+        return
+    end
+
     if self._FollowingEntity then
         if not self._FollowingEntity:Exists() then
             self._FollowingEntity = nil
@@ -1020,6 +1010,12 @@ end
 ---@param subEmitterEntry SubEmitter?
 function ParticleEmitter:_Emit(count, positionOffset, parentParticle, subEmitterEntry)
     positionOffset = positionOffset or Vector.Zero
+
+    if self._IsAfterimageEmitter and not subEmitterEntry then
+        local newSubEmitter = self:_CreateAfterimageSubEmitter(self)--Palette.CreateAfterimageSubEmitter(self)
+
+        self:AddSubEmitter(newSubEmitter, "Spawn", {InheritColor = true, InheritRotation = true, InheritScale = true})
+    end
 
     for i = 1, count do
         if #self._Particles >= self.MaxParticles then
