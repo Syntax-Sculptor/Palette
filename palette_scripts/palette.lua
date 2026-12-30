@@ -365,6 +365,7 @@ function Palette:CreateParticleEmitter(texture, position)
 end
 
 --- Creates a new `ParticleEmitter` by duplicating an existing one.
+--- Some of the copy's fields are reset to their default state.
 ---@param emitter ParticleEmitter
 ---@return ParticleEmitter
 function Palette:CopyEmitter(emitter)
@@ -399,18 +400,19 @@ function Palette:CopyEmitter(emitter)
 end
 
 -- Creates a special `ParticleEmitter` that follows unique rules, for the purpose of creating afterimages of an entity.
----@param entity Entity -- Entity which we want to make afterimages for.
+-- Both parameters can be changed later by calling `FollowEntity` on this emitter.
+---@param entity Entity Entity which we want to make afterimages for.
+---@param pivotOffset Vector? Offset to be added to the afterimage's pivot position (In world coords system). Scales automatically with the SpriteScale of the target entity.
 ---@return ParticleEmitter
-function Palette:CreateEntityAfterimageEmitter(entity)
+function Palette:CreateEntityAfterimageEmitter(entity, pivotOffset)
     assert(initialized, "Palette must be initialized first before calling `CreateEntityAfterimageEmitter`")
 
     local image = Renderer.CreateImage(Isaac.GetScreenWidth(), Isaac.GetScreenHeight(), "AfterimageCanvas")
-    local emitter = Palette:CreateParticleEmitter(image, entity.Position + entity.PositionOffset)
+    local emitter = Palette:CreateParticleEmitter(image)
 
     --this is just used to have a reference to an entity. The position is actually overriden to be (0, 0) at all times
-    emitter:FollowEntity(entity)
+    emitter:FollowEntity(entity, pivotOffset)
 
-    emitter.IsWorldSpace = false
     emitter.RenderMode = "BehindEntities"
 
     --shut the hell up

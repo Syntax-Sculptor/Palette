@@ -231,6 +231,7 @@ function PaletteUtils.DeepCopy(orig, seen)
     return copy
 end
 
+--Triggering entity render callbacks might be a problem with modded logic, but we'll see how it goes. Consider changing this to just render the sprite of the entity rather than the entity itself.
 ---@param entity Entity
 ---@return Image
 function PaletteUtils.RenderEntityToImage(entity)
@@ -240,7 +241,7 @@ function PaletteUtils.RenderEntityToImage(entity)
     Renderer.RenderToImage(image, function (controller)
         controller:Clear()
 
-        entity:Render(Vector.Zero)
+        entity:Render(Game():GetRoom():GetRenderScrollOffset())
     end)
 
     return image

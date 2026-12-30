@@ -711,7 +711,21 @@ end
 
 function ParticleEmitter:_UpdateFollowPosition()
     if self._IsAfterimageEmitter then
-        self.Position = (Vector(Isaac.GetScreenWidth(), Isaac.GetScreenHeight())/2) + Game():GetRoom():GetRenderScrollOffset()
+        local screenSize = Vector(Isaac.GetScreenWidth(), Isaac.GetScreenHeight())
+
+        local ent = self:GetFollowingEntity()
+        if ent then
+            self.Pivot = Isaac.WorldToScreen(ent.Position + ent.PositionOffset + self._EntityFollowOffset * ent.SpriteScale) / screenSize
+        end
+
+        local screenPos = screenSize * self.Pivot
+
+        if self.IsWorldSpace then
+            self.Position = Isaac.RenderToWorld(screenPos)
+        else
+            self.Position = screenPos
+        end
+
         return
     end
 
@@ -1012,7 +1026,7 @@ function ParticleEmitter:_Emit(count, positionOffset, parentParticle, subEmitter
     positionOffset = positionOffset or Vector.Zero
 
     if self._IsAfterimageEmitter and not subEmitterEntry then
-        local newSubEmitter = self:_CreateAfterimageSubEmitter(self)--Palette.CreateAfterimageSubEmitter(self)
+        local newSubEmitter = self:_CreateAfterimageSubEmitter(self)
 
         self:AddSubEmitter(newSubEmitter, "Spawn", {InheritColor = true, InheritRotation = true, InheritScale = true})
     end
