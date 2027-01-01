@@ -204,4 +204,47 @@ function PaletteUtils.ShuffleTableInPlace(t)
     end
 end
 
+---@param orig table
+---@param seen table | nil
+---@return table
+function PaletteUtils.DeepCopy(orig, seen)
+    if type(orig) ~= "table" then
+        return orig
+    end
+
+    seen = seen or {}
+
+    if seen[orig] then
+        return seen[orig]
+    end
+
+    local copy = {}
+    seen[orig] = copy
+
+    for key, value in pairs(orig) do
+        copy[PaletteUtils.DeepCopy(key, seen)] =
+            PaletteUtils.DeepCopy(value, seen)
+    end
+
+    setmetatable(copy, getmetatable(orig))
+
+    return copy
+end
+
+--Triggering entity render callbacks might be a problem with modded logic, but we'll see how it goes. Consider changing this to just render the sprite of the entity rather than the entity itself.
+---@param entity Entity
+---@return Image
+function PaletteUtils.RenderEntityToImage(entity)
+    local sw, sh = Isaac.GetScreenWidth(), Isaac.GetScreenHeight()
+    local image = Renderer.CreateImage(sw, sh, "EntityAfterimageCanvas")
+
+    Renderer.RenderToImage(image, function (controller)
+        controller:Clear()
+
+        entity:Render(Game():GetRoom():GetRenderScrollOffset())
+    end)
+
+    return image
+end
+
 return PaletteUtils

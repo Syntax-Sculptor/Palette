@@ -2,6 +2,7 @@ local Palette = {}
 local ParticleEmitter = include("palette_scripts.particle_emitter")
 local PaletteOverLifetime = include("palette_scripts.palette_over_lifetime")
 local PaletteGradient = include("palette_scripts.palette_gradient")
+local PaletteUtils = include("palette_scripts.palette_utils")
 
 local initialized = false
 
@@ -146,10 +147,10 @@ function Palette:Init(mod)
 end
 
 --- Creates a new `ParticleEmitter`.
----@param texturePath string The file path pointing to the texture used for the emitted particles. It must be a `.png` file with a bit-depth of 32. Invalid file paths will cause an error.
+---@param texture string | Image The texture used for the emitted particles. It must either be a path pointing to a `.png` file with a bit-depth of 32, or a REPENTOGON `Image` object. In the case of the former, invalid file paths will cause an error.
 ---@param position Vector | nil Optional. The starting position of the emitter. Default is (0, 0)
 ---@return ParticleEmitter
-function Palette:CreateParticleEmitter(texturePath, position)
+function Palette:CreateParticleEmitter(texture, position)
     assert(initialized, "Palette must be initialized first before calling `CreateParticleEmitter`")
 
     if not position then
@@ -160,7 +161,13 @@ function Palette:CreateParticleEmitter(texturePath, position)
 
     ---@cast position Vector
 
-    local image = Renderer.LoadImage(texturePath)
+    local image = texture
+    if type(texture) == "string" then
+        image = Renderer.LoadImage(texture)
+    end
+
+    ---@cast image Image
+
     local sourceQuad = SourceQuad.NewFromRectangle(Vector.Zero, image:GetWidth(), image:GetHeight())
 
     ---@type ForceOverLifetime
@@ -344,7 +351,9 @@ function Palette:CreateParticleEmitter(texturePath, position)
         _SheetRows = 0,
         _SheetQuads = {},
         _SubEmitters = {},
-        _ParentEmitter = nil
+        _ParentEmitter = nil,
+
+        _IsAfterimageEmitter = false
     }
 
     local ParticleEmitterMT = setmetatable(ParticleEmitterInstance, ParticleEmitter)
@@ -353,6 +362,85 @@ function Palette:CreateParticleEmitter(texturePath, position)
     table.insert(emitters, ParticleEmitterMT)
 
     return ParticleEmitterMT
+end
+
+--- Creates a new `ParticleEmitter` by duplicating an existing one.
+--- Some of the copy's fields are reset to their default state.
+---@param emitter ParticleEmitter
+---@return ParticleEmitter
+function Palette:CopyEmitter(emitter)
+    assert(initialized, "Palette must be initialized first before calling `CopyEmitter`")
+
+    local copy = PaletteUtils.DeepCopy(emitter)
+
+    copy._DistanceAccumulator = 0
+    copy._DelayElapsed = 0
+    copy._UpdateAccumilator = 0
+    copy._IsDestroyed = false
+    copy._EmissionAccumulator = 0
+    copy._Particles = {}
+    copy._ParticlePool = {}
+
+    copy._IsFinished = false
+    copy._EmitterTime = 0
+    copy._BurstCycles = {}
+    copy._PendingDestroy = false
+    copy._Velocity = Vector.Zero
+    copy._LastPosition = nil
+
+    copy._NoiseTime = 0
+    copy._SheetQuads = {}
+    copy._SubEmitters = {}
+
+
+    setmetatable(copy, ParticleEmitter)
+    table.insert(emitters, copy)
+
+    return copy
+end
+
+-- Creates a special `ParticleEmitter` that follows unique rules, for the purpose of creating afterimages of an entity.
+-- Both parameters can be changed later by calling `FollowEntity` on this emitter.
+---@param entity Entity Entity which we want to make afterimages for.
+---@param pivotOffset Vector? Offset to be added to the afterimage's pivot position (In world coords system). Scales automatically with the SpriteScale of the target entity.
+---@return ParticleEmitter
+function Palette:CreateEntityAfterimageEmitter(entity, pivotOffset)
+    assert(initialized, "Palette must be initialized first before calling `CreateEntityAfterimageEmitter`")
+
+    local image = Renderer.CreateImage(Isaac.GetScreenWidth(), Isaac.GetScreenHeight(), "AfterimageCanvas")
+    local emitter = Palette:CreateParticleEmitter(image)
+
+    emitter:FollowEntity(entity, pivotOffset)
+    emitter.RenderMode = "BehindEntities"
+
+    emitter._IsAfterimageEmitter = true
+
+    return emitter
+end
+
+-- Creates a subemitter used by the AfterimageEmitter to spawn afterimages.
+---@param emitter ParticleEmitter
+---@return ParticleEmitter
+local function _CreateAfterimageSubEmitter(emitter)
+    assert(emitter._IsAfterimageEmitter, "Emitter must be an Afterimage Emitter!")
+
+    local ent = emitter:GetFollowingEntity()
+    local img = PaletteUtils.RenderEntityToImage(ent)
+
+    -- local subEmitter = Palette:CreateParticleEmitter(img, emitter.Position)
+    local subEmitter = Palette:CopyEmitter(emitter)
+
+    subEmitter._IsAfterimageEmitter = false
+    subEmitter._RenderImage = img
+    subEmitter.PersistAcrossRooms = false
+    subEmitter.MaxParticles = 1
+
+    return subEmitter
+end
+
+---@param emitter ParticleEmitter
+ParticleEmitter._CreateAfterimageSubEmitter = function (emitter)
+    return _CreateAfterimageSubEmitter(emitter)
 end
 
 return Palette
