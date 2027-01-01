@@ -147,7 +147,7 @@ function Palette:Init(mod)
 end
 
 --- Creates a new `ParticleEmitter`.
----@param texture string | Image The texture used for the emitted particles. It must either be a path pointing to a `.png` file with a bit-depth of 32, or a repentogon Image object. In the case of the former, invalid file paths will cause an error.
+---@param texture string | Image The texture used for the emitted particles. It must either be a path pointing to a `.png` file with a bit-depth of 32, or a REPENTOGON `Image` object. In the case of the former, invalid file paths will cause an error.
 ---@param position Vector | nil Optional. The starting position of the emitter. Default is (0, 0)
 ---@return ParticleEmitter
 function Palette:CreateParticleEmitter(texture, position)
@@ -410,12 +410,9 @@ function Palette:CreateEntityAfterimageEmitter(entity, pivotOffset)
     local image = Renderer.CreateImage(Isaac.GetScreenWidth(), Isaac.GetScreenHeight(), "AfterimageCanvas")
     local emitter = Palette:CreateParticleEmitter(image)
 
-    --this is just used to have a reference to an entity. The position is actually overriden to be (0, 0) at all times
     emitter:FollowEntity(entity, pivotOffset)
-
     emitter.RenderMode = "BehindEntities"
 
-    --shut the hell up
     emitter._IsAfterimageEmitter = true
 
     return emitter
@@ -441,7 +438,6 @@ local function _CreateAfterimageSubEmitter(emitter)
     return subEmitter
 end
 
---This is so ass but I cannot find another way to beat the recursive include problem
 ---@param emitter ParticleEmitter
 ParticleEmitter._CreateAfterimageSubEmitter = function (emitter)
     return _CreateAfterimageSubEmitter(emitter)
